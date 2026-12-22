@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Back up the City Parents database (custom-format pg_dump) to BACKUP_DIR.
 #   deploy/vm/backup.sh [label]      label: daily (default), pre-deploy, manual, ...
-# Keeps the newest 30 backups. Restore with:
+# Keeps the newest 14 backups (uploads live in the database, so each one is a full copy of them). Restore with:
 #   docker compose -p city-parents -f deploy/vm/compose.yml --env-file .env.vm exec -T db \
 #     pg_restore -U cps -d cityparents --clean --if-exists --no-owner --no-acl < FILE
 set -euo pipefail
@@ -18,4 +18,4 @@ docker compose -p city-parents -f deploy/vm/compose.yml --env-file .env.vm exec 
 mv "$file.part" "$file"
 echo "Backup: $file ($(du -h "$file" | cut -f1))"
 
-ls -1t "$dir"/cps-*.dump 2>/dev/null | tail -n +31 | xargs -r rm -f
+ls -1t "$dir"/cps-*.dump 2>/dev/null | tail -n +15 | xargs -r rm -f

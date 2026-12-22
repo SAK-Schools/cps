@@ -52,6 +52,8 @@ async function bootstrap() {
   // mailbox webhook rejects oversized attachments itself before storing them.
   app.useBodyParser('json', { limit: '30mb' });
   app.useBodyParser('urlencoded', { limit: '30mb', extended: true });
+  // Upload pieces (PUT /api/files/uploads/:id/:index) arrive as raw bytes, 8 MB at most.
+  app.useBodyParser('raw', { type: 'application/octet-stream', limit: '9mb' });
 
   app.use(helmet());
   app.enableCors({

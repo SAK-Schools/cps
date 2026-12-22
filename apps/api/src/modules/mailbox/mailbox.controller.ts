@@ -29,6 +29,7 @@ import { Roles } from '../../auth/roles.decorator';
 import { MailService } from '../mail/mail.module';
 import { IntegrationsService } from '../integrations/integrations.module';
 import { storeFile } from '../media/media.module';
+import { FilesService } from '../files/files.module';
 import { MailboxService } from './mailbox.service';
 import { IncomingFile, normalizeInbound } from './mail-parse';
 import {
@@ -59,6 +60,7 @@ export class MailboxController {
     private prisma: PrismaService,
     private mail: MailService,
     private integrations: IntegrationsService,
+    private files: FilesService,
   ) {}
 
   // ── Inbound webhook ────────────────────────────────────────────────────────
@@ -355,7 +357,7 @@ export class MailboxController {
     if (!file) throw new BadRequestException('No file received.');
 
     const stored = await storeFile(
-      this.integrations,
+            this.files,
       {
         originalname: file.originalname,
         mimetype: file.mimetype,

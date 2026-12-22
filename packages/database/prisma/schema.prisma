@@ -1213,3 +1213,34 @@ model MailAttachment {
   @@index([messageId])
   @@map("mail_attachments")
 }
+
+/// A file kept in the school's own database (photos, videos, documents, mail
+/// attachments), in place of an outside media host. The bytes live in
+/// StoredFileChunk so a video can be streamed and seeked a piece at a time
+/// without ever loading the whole file into memory.
+model StoredFile {
+  id           String            @id @default(cuid())
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  chunkSize    Int
+  /// False until every chunk has arrived; an incomplete file is never served.
+  complete     Boolean           @default(false)
+  /// The admin who uploaded it, or null for a visitor on a public form.
+  uploadedById String?
+  createdAt    DateTime          @default(now())
+  chunks       StoredFileChunk[]
+
+  @@index([complete, createdAt])
+  @@map("stored_files")
+}
+
+model StoredFileChunk {
+  fileId String
+  index  Int
+  data   Bytes
+  file   StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([fileId, index])
+  @@map("stored_file_chunks")
+}

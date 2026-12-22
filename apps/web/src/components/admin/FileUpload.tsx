@@ -10,31 +10,11 @@ const inputCls =
   'w-full rounded-xl border border-line bg-white px-4 py-2.5 text-ink shadow-sm transition-colors placeholder:text-ink-muted focus:border-maroon-500 focus:outline-none focus:ring-2 focus:ring-maroon-500/20';
 
 /**
- * Cloudinary requires every chunk except the last to be at least 5 MB; 20 MB is
- * what their own SDK uses. Files at or below this go up in a single request,
- * which is faster because there is no per-chunk round trip.
+ * Largest file an admin may upload. Files are stored in the school's own
+ * database (in 8 MB pieces), so this is our own limit, not a media host's.
+ * Visitors on public forms are held to 20 MB by the server.
  */
-const CHUNK_SIZE = 20 * 1024 * 1024;
-
-/**
- * Largest single asset Cloudinary will accept on this account.
- *
- * Chunked upload removes the limit on one *request*, not the limit on a *file*:
- * the plan caps the finished asset, and the server replies "File size too large.
- * Got 178448147. Maximum is 104857600" only after the whole thing has been sent.
- * Checking first means a parent-sized video fails in a second with advice
- * instead of after a long upload with a number.
- */
-const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
-
-type Signature = {
-  enabled: boolean;
-  cloudName: string;
-  apiKey: string;
-  timestamp: number;
-  folder: string;
-  signature: string;
-};
+const MAX_UPLOAD_BYTES = 300 * 1024 * 1024;
 
 type Json = Record<string, unknown>;
 
@@ -51,37 +31,36 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
- * POST via XMLHttpRequest rather than fetch: fetch cannot report upload
+ * Sends via XMLHttpRequest rather than fetch: fetch cannot report upload
  * progress, and a 300 MB video with no feedback looks like a frozen page.
  */
-function xhrPost(
+function xhrSend(
+  method: 'POST' | 'PUT',
   url: string,
-  body: FormData,
+  body: Blob | string,
   headers: Record<string, string>,
   onProgress?: (loadedBytes: number) => void,
 ): Promise<Json> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', url);
+    xhr.open(method, url);
     for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress?.(e.loaded);
     };
     xhr.onload = () => {
       let data: Json = {};
-      try { data = JSON.parse(xhr.responseText) as Json; } catch { /* not JSON (e.g. an nginx error page) */ }
+      try { data = JSON.parse(xhr.responseText) as Json; } catch { /* not JSON (e.g. a proxy error page) */ }
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve(data);
         return;
       }
-      const err = data.error as { message?: string } | undefined;
-      const message =
-        err?.message ??
-        (typeof data.message === 'string' ? data.message : undefined) ??
-        (xhr.status === 413
-          ? 'The file is larger than this Cloudinary plan allows for a single asset.'
-          : `Upload failed (HTTP ${xhr.status}).`);
-      reject(new Error(message));
+      const message = typeof data.message === 'string'
+        ? data.message
+        : Array.isArray(data.message) ? String(data.message[0]) : `Upload failed (HTTP ${xhr.status}).`;
+      const err = new Error(message) as Error & { status?: number };
+      err.status = xhr.status;
+      reject(err);
     };
     xhr.onerror = () => reject(new Error('Network error during upload. Check your connection and try again.'));
     xhr.onabort = () => reject(new Error('Upload cancelled.'));
@@ -89,107 +68,48 @@ function xhrPost(
   });
 }
 
-/** Asks the API for a signed permit. Returns null when uploads go via the server. */
-async function getSignature(): Promise<Signature | null> {
-  try {
-    const res = await fetch('/api/media/signature', { method: 'POST', headers: authHeader() });
-    if (!res.ok) return null;
-    const data = (await res.json()) as Signature;
-    return data?.enabled ? data : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
- * Browser → Cloudinary, in chunks when the file is large.
- *
- * Each chunk carries the same `X-Unique-Upload-Id` and a `Content-Range`, which
- * is how Cloudinary reassembles them; only the final chunk's response holds the
- * finished asset. This is what lifts the ceiling off large video uploads.
- */
-async function uploadDirect(
-  file: File,
-  sig: Signature,
-  onProgress?: (fraction: number) => void,
-): Promise<string> {
-  const url = `https://api.cloudinary.com/v1_1/${sig.cloudName}/auto/upload`;
-  const baseForm = () => {
-    const fd = new FormData();
-    fd.append('api_key', sig.apiKey);
-    fd.append('timestamp', String(sig.timestamp));
-    fd.append('folder', sig.folder);
-    fd.append('signature', sig.signature);
-    return fd;
-  };
-
-  if (file.size <= CHUNK_SIZE) {
-    const fd = baseForm();
-    fd.append('file', file, file.name);
-    const data = await xhrPost(url, fd, {}, (loaded) => onProgress?.(loaded / file.size));
-    const out = (data.secure_url ?? data.url) as string | undefined;
-    if (!out) throw new Error('Cloudinary accepted the file but returned no URL.');
-    return out;
-  }
-
-  const uploadId = `cps-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  let last: Json = {};
-  for (let start = 0; start < file.size; start += CHUNK_SIZE) {
-    const end = Math.min(start + CHUNK_SIZE, file.size);
-    const fd = baseForm();
-    fd.append('file', file.slice(start, end), file.name);
-    const sent = start;
-    last = await xhrPost(
-      url,
-      fd,
-      {
-        'X-Unique-Upload-Id': uploadId,
-        'Content-Range': `bytes ${start}-${end - 1}/${file.size}`,
-      },
-      (loaded) => onProgress?.((sent + loaded) / file.size),
-    );
-  }
-  const out = (last.secure_url ?? last.url) as string | undefined;
-  if (!out) throw new Error('Cloudinary did not return a URL for the final chunk.');
-  return out;
-}
-
-/** Fallback for R2 (or any setup without Cloudinary): via our own API. */
-async function uploadViaServer(file: File, onProgress?: (fraction: number) => void): Promise<string> {
-  const fd = new FormData();
-  fd.append('file', file);
-  const data = await xhrPost('/api/media/upload', fd, authHeader(), (loaded) =>
-    onProgress?.(loaded / file.size),
-  );
-  const out = data.url as string | undefined;
-  if (out) return out;
-  throw new Error(typeof data.message === 'string' ? data.message : 'Upload failed.');
-}
-
-/**
- * Uploads a file and returns its public URL, or throws.
+ * Uploads a file to the school's database and returns its public URL, or throws.
  * `onProgress` receives a 0-1 fraction of the bytes sent.
+ *
+ * The file goes up in pieces: start an upload, send each piece, then complete.
+ * A piece that fails on a bad connection is sent again (up to 3 times) instead
+ * of losing the whole upload. Works for admins and for visitors on public forms.
  */
 export async function uploadFile(file: File, onProgress?: (fraction: number) => void): Promise<string> {
-  const sig = await getSignature();
-  if (!sig) return uploadViaServer(file, onProgress);
+  const json = { ...authHeader(), 'Content-Type': 'application/json' };
+  const started = await xhrSend('POST', '/api/files/uploads', JSON.stringify({
+    fileName: file.name || 'file',
+    mimeType: file.type || 'application/octet-stream',
+    size: file.size,
+  }), json);
+  const id = started.id as string;
+  const chunkSize = started.chunkSize as number;
+  const pieces = started.chunks as number;
 
-  try {
-    return await uploadDirect(file, sig, onProgress);
-  } catch (e) {
-    // Safety net: the direct path is new and also carries the image uploads that
-    // already worked. Anything small enough for the old route gets a second try
-    // through it; a failed chunked upload is never committed, so this cannot
-    // produce a duplicate asset. Large files keep the original error, which
-    // explains the real limit rather than repeating a doomed attempt.
-    if (file.size > 100 * 1024 * 1024) throw e;
-    onProgress?.(0);
-    try {
-      return await uploadViaServer(file, onProgress);
-    } catch {
-      throw e;
+  for (let i = 0; i < pieces; i++) {
+    const start = i * chunkSize;
+    const blob = file.slice(start, Math.min(start + chunkSize, file.size));
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await xhrSend('PUT', `/api/files/uploads/${id}/${i}`, blob,
+          { ...authHeader(), 'Content-Type': 'application/octet-stream' },
+          (loaded) => onProgress?.((start + loaded) / file.size));
+        break;
+      } catch (e) {
+        const status = (e as { status?: number }).status ?? 0;
+        // A refusal (4xx) will not change on a retry; a dropped connection or a 5xx may.
+        if (attempt >= 3 || (status >= 400 && status < 500)) throw e;
+        await new Promise((r) => setTimeout(r, 1500 * attempt));
+      }
     }
   }
+
+  const done = await xhrSend('POST', `/api/files/uploads/${id}/complete`, '{}', json);
+  onProgress?.(1);
+  const url = done.url as string | undefined;
+  if (!url) throw new Error('The upload finished but no link came back. Please try again.');
+  return url;
 }
 
 /**

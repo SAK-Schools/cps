@@ -30,7 +30,7 @@ Builds run on 1 CPU, so a deploy takes roughly 10 to 20 minutes from push to liv
 ## Backups
 
 `city-parents-backup.timer` dumps the database every night at 02:30, and every deploy dumps it
-first. Files: `/srv/projects/backups/city-parents/cps-*.dump`, newest 30 kept. Restore instructions
+first. Files: `/srv/projects/backups/city-parents/cps-*.dump`, newest 14 kept. Restore instructions
 are at the top of `backup.sh`.
 
 ## Settings

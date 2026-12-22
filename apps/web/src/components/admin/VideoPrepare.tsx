@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/Button';
 /**
  * Shrinks an oversized video in the browser so it fits the upload limit.
  *
- * The limit is Cloudinary's cap on a finished asset, so it cannot be raised from
- * here and a large file has to become a smaller one before it is sent. The work
+ * The limit is the upload cap set in FileUpload (files are stored in the school's
+ * database), so a larger file has to become a smaller one before it is sent. The work
  * is done with the APIs every current browser already has: the video is drawn
  * frame by frame into a canvas at a lower resolution, its audio is routed
  * through Web Audio, and MediaRecorder re-encodes the result at a chosen

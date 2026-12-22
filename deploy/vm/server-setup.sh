@@ -5,7 +5,7 @@
 #   1. creates /srv/projects/city-parents and /srv/projects/backups/city-parents, owned by srapollo;
 #   2. installs four systemd units, run as srapollo (not root):
 #        city-parents-deploy.timer  every 2 min: deploy when GitHub main has a new commit
-#        city-parents-backup.timer  daily 02:30: database backup (newest 30 kept)
+#        city-parents-backup.timer  daily 02:30: database backup (newest 14 kept)
 #      Both do nothing until /srv/projects/city-parents/.deploy/enabled exists, which is
 #      created after the first deploy has been checked.
 # Not touched: SAK Staffing, the SAK website, nginx, the Cloudflare tunnels, the firewall.

@@ -19,6 +19,7 @@ import { SetupModule } from './modules/setup/setup.module';
 import { AlumniModule } from './modules/alumni/alumni.module';
 import { GalleryModule } from './modules/gallery/gallery.module';
 import { MediaModule } from './modules/media/media.module';
+import { FilesModule } from './modules/files/files.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { MailModule } from './modules/mail/mail.module';
 import { FormsModule } from './modules/forms/forms.module';
@@ -49,6 +50,7 @@ import { BadgesModule } from './modules/badges/badges.module';
     AlumniModule,
     GalleryModule,
     MediaModule,
+    FilesModule,
     IntegrationsModule,
     MailModule,
     FormsModule,

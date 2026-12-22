@@ -19,6 +19,12 @@ async function handler(
     headers.delete('host');
     headers.delete('content-length');
     headers.delete('accept-encoding');
+    // Hop-by-hop headers belong to this connection, not the next one. Node's
+    // fetch refuses `expect` outright (curl and some clients send
+    // "Expect: 100-continue" with any body over 1 MB, such as an upload piece).
+    for (const h of ['expect', 'connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'te', 'trailer']) {
+      headers.delete(h);
+    }
 
     const init: RequestInit = { method: req.method, headers, redirect: 'manual' };
     if (req.method !== 'GET' && req.method !== 'HEAD') {

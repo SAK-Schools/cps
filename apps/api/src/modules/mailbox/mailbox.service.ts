@@ -11,6 +11,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { IntegrationsService } from '../integrations/integrations.module';
 import { MailService } from '../mail/mail.module';
 import { storeFile } from '../media/media.module';
+import { FilesService } from '../files/files.module';
 import {
   NormalizedAttachment,
   NormalizedMail,
@@ -55,6 +56,7 @@ export class MailboxService {
     private prisma: PrismaService,
     private mail: MailService,
     private integrations: IntegrationsService,
+    private files: FilesService,
   ) {}
 
   // ── Access ─────────────────────────────────────────────────────────────────
@@ -183,7 +185,7 @@ export class MailboxService {
       if (!oversized) {
         try {
           const stored = await storeFile(
-            this.integrations,
+            this.files,
             {
               originalname: att.fileName,
               mimetype: att.mimeType,

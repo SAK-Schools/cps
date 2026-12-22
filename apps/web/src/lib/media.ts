@@ -8,8 +8,12 @@
  * after `/upload/`, so these helpers rewrite the URLs we already have instead of
  * requiring new uploads or a Next.js image loader.
  *
- * Non-Cloudinary URLs (Unsplash, local /public files, blobs) are returned
- * untouched so nothing breaks when the media source changes.
+ * Files uploaded since December 2026 live in the school's own database
+ * (`/api/files/<id>/<name>`); their photos are resized by Next.js's built-in
+ * optimizer (`/_next/image`) in the same way.
+ *
+ * Other URLs (Unsplash, local /public files, blobs) are returned untouched so
+ * nothing breaks when the media source changes.
  */
 
 const CLOUDINARY_UPLOAD = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/(?:image|video)\/upload)\/(.*)$/;
@@ -41,15 +45,36 @@ function transform(url: string, ops: string): string {
   return [base, ...existing, ops, segments.join('/')].join('/');
 }
 
+/** A file in our own database, written either as a path or with the site's address in front. */
+const OWN_FILE = /^(?:https?:\/\/[^/]+)?(\/api\/files\/[^?#]+)$/;
+const RESIZABLE = /\.(jpe?g|png|webp|avif)$/i;
+
+/**
+ * Widths the Next.js optimizer accepts: `images.deviceSizes` plus `imageSizes`
+ * in next.config.ts. Keep the two lists in step.
+ */
+const NEXT_WIDTHS = [16, 32, 48, 64, 96, 128, 256, 384, 420, 640, 750, 828, 1080, 1200, 1600, 1920, 2048, 3840];
+
+/** `/_next/image` URL for a photo in our database, or null for anything else. */
+function ownImage(url: string, width = 1600): string | null {
+  const m = url.match(OWN_FILE);
+  if (!m || !RESIZABLE.test(m[1])) return null;
+  const w = NEXT_WIDTHS.find((n) => n >= width) ?? 3840;
+  return `/_next/image?url=${encodeURIComponent(m[1])}&w=${w}&q=75`;
+}
+
 /** A single optimised image URL at `width` px (AVIF/WebP negotiated per browser). */
 export function img(url: string, width?: number): string {
   if (!url) return url;
+  const own = ownImage(url, width);
+  if (own) return own;
   const ops = ['f_auto', 'q_auto', 'c_limit', width ? `w_${width}` : 'w_1600'].join(',');
   return transform(url, ops);
 }
 
 /** `srcset` string so the browser picks the smallest file that fits the slot. */
 export function imgSrcSet(url: string, widths: readonly number[] = IMAGE_WIDTHS): string {
+  if (url && ownImage(url)) return widths.map((w) => `${ownImage(url, w)} ${w}w`).join(', ');
   if (!url || !CLOUDINARY_UPLOAD.test(url)) return '';
   return widths.map((w) => `${img(url, w)} ${w}w`).join(', ');
 }
