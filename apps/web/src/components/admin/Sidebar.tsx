@@ -22,7 +22,7 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="hidden w-64 shrink-0 flex-col border-r border-maroon-800/40 bg-maroon-950 text-paper/80 lg:flex">
+    <aside className="hidden w-64 shrink-0 flex-col border-r border-maroon-800/40 bg-maroon-950 text-paper/80 lg:flex [html[data-reading]_&]:hidden">
       <div className="border-b border-white/10 px-6 py-5">
         <Logo tone="light" />
       </div>

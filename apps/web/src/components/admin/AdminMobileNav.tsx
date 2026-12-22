@@ -46,7 +46,7 @@ export function AdminMobileNav() {
         onClick={() => setOpen(true)}
         aria-label="Open menu"
         aria-expanded={open}
-        className="rounded-full p-2.5 text-maroon-800 hover:bg-paper-dark lg:hidden"
+        className="rounded-full p-2.5 text-maroon-800 hover:bg-paper-dark lg:hidden [html[data-reading]_&]:block"
       >
         <Icon name="menu" size={22} />
       </button>
@@ -55,7 +55,7 @@ export function AdminMobileNav() {
           containing block (which otherwise traps a fixed child in the 64px
           header strip and hides it behind the page content). */}
       {open && mounted ? createPortal(
-        <div className="fixed inset-0 z-[100] lg:hidden">
+        <div className="fixed inset-0 z-[100] lg:hidden [html[data-reading]_&]:block">
           <button aria-label="Close menu" onClick={() => setOpen(false)} className="absolute inset-0 bg-maroon-950/50 backdrop-blur-sm" />
           <nav aria-label="Admin" className="absolute left-0 top-0 flex h-full w-[82%] max-w-xs flex-col bg-maroon-950 text-paper/80 shadow-lift">
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
@@ -71,6 +71,7 @@ export function AdminMobileNav() {
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={() => setOpen(false)}
                     aria-current={active ? 'page' : undefined}
                     className={[
                       'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors',

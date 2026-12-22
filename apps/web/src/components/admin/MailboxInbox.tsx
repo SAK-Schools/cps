@@ -383,7 +383,7 @@ export function MailboxInbox() {
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 [html[data-reading]_&]:hidden">
         <div>
           <h1 className="font-display text-2xl text-maroon-900">Mailbox</h1>
           <p className="mt-1 text-sm text-ink-soft">
@@ -444,6 +444,18 @@ function InboxPane({
   const [loading, setLoading] = useState(true);
   const [openId, setOpenId] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
+
+  // While a conversation is open the admin menu and the page heading step aside
+  // (see Sidebar, AdminMobileNav); the menu button in the top bar brings it back.
+  const reading = openId !== null;
+  useEffect(() => {
+    if (!reading) return;
+    document.documentElement.dataset.reading = 'true';
+    return () => {
+      delete document.documentElement.dataset.reading;
+    };
+  }, [reading]);
+
   // Reading wide hides the conversation list too. Kept between visits.
   const [wide, setWide] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -680,7 +692,10 @@ function InboxPane({
           </div>
         ) : null}
 
-        <div ref={listRef} className="max-h-[calc(100vh-21rem)] min-h-[20rem] overflow-y-auto">
+        <div ref={listRef} className={[
+            'min-h-[20rem] overflow-y-auto',
+            openId ? 'max-h-[calc(100vh-14.5rem)]' : 'max-h-[calc(100vh-21rem)]',
+          ].join(' ')}>
           {loading ? (
             <p className="p-5 text-sm text-ink-muted">Loading…</p>
           ) : threads.length === 0 ? (
@@ -817,7 +832,16 @@ function ThreadView({
   const [files, setFiles] = useState<OutgoingAttachment[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
+  const newestRef = useRef<HTMLDivElement>(null);
+  const replyRef = useRef<HTMLTextAreaElement>(null);
+  // The reply box stays folded until asked for, so the mail gets the screen.
+  const [replying, setReplying] = useState(false);
+
+  function startReply() {
+    setReplying(true);
+    setTimeout(() => replyRef.current?.focus(), 0);
+  }
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -828,6 +852,15 @@ function ThreadView({
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Start at what is new rather than at the oldest message.
+  const shown = loading ? 0 : (thread?.messages.length ?? 0);
+  useEffect(() => {
+    const pane = paneRef.current;
+    const newest = newestRef.current;
+    if (!shown || !pane || !newest) return;
+    pane.scrollTop += newest.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12;
+  }, [shown]);
 
   // The API answers a flag change with the bare thread row, so only the flags
   // are merged back; the mailbox and messages already loaded stay as they are.
@@ -876,9 +909,9 @@ function ThreadView({
       setBcc('');
       setShowCopies(false);
       setFiles([]);
+      setReplying(false);
       await load();
       onChanged();
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     } else {
       // The reply is still saved on the thread, so say what went wrong rather
       // than losing what was typed.
@@ -905,10 +938,12 @@ function ThreadView({
     return <div className="rounded-2xl border border-line bg-white p-6 text-sm text-ink-muted">Conversation not found.</div>;
   }
 
+  const firstOpen = firstOpenIndex(thread.messages);
+
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-line bg-white">
-      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line p-4">
-        <div className="flex min-w-0 items-start gap-2">
+    <div className="flex h-[calc(100dvh-7rem)] min-h-[26rem] flex-col overflow-hidden rounded-2xl border border-line bg-white lg:h-[calc(100vh-8rem)]">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-start gap-2">
           <button
             type="button"
             onClick={onClose}
@@ -919,14 +954,35 @@ function ThreadView({
             <Icon name="chevron-left" size={20} />
           </button>
           <div className="min-w-0">
-          <h2 className="truncate font-display text-lg text-maroon-900">{thread.subject}</h2>
-          <p className="mt-0.5 text-xs text-ink-muted">
-            {thread.participantName ? `${thread.participantName}, ` : ''}
-            {thread.participant} to {thread.mailbox.address}
-          </p>
+            <h2 className="truncate font-display text-lg text-maroon-900">
+              {thread.subject}
+              {thread.state === 'SPAM' ? (
+                <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 font-sans text-[11px] font-semibold text-amber-700">
+                  In spam
+                </span>
+              ) : null}
+            </h2>
+            <p className="mt-0.5 truncate text-xs text-ink-muted">
+              {thread.participantName ? `${thread.participantName}, ` : ''}
+              {thread.participant} to {thread.mailbox.address}
+            </p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          <select
+            aria-label="Assigned to"
+            title="Who is handling this conversation"
+            value={thread.assignedTo?.id ?? ''}
+            onChange={(e) => assign(e.target.value)}
+            className="mr-1 max-w-[10rem] rounded-full border border-line bg-white px-3 py-1.5 text-xs text-ink-soft focus:border-maroon-500 focus:outline-none"
+          >
+            <option value="">Not assigned</option>
+            {staff.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.firstName} {s.lastName}
+              </option>
+            ))}
+          </select>
           <span className="hidden lg:inline-flex">
             <IconButton
               label={wide ? 'Show the list beside it' : 'Read wider'}
@@ -955,56 +1011,52 @@ function ThreadView({
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper/60 px-4 py-2">
-        <label htmlFor="assignee" className="text-xs font-medium text-ink-soft">
-          Assigned to
-        </label>
-        <select
-          id="assignee"
-          value={thread.assignedTo?.id ?? ''}
-          onChange={(e) => assign(e.target.value)}
-          className="rounded-full border border-line bg-white px-3 py-1 text-xs text-ink focus:border-maroon-500 focus:outline-none"
-        >
-          <option value="">Nobody</option>
-          {staff.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.firstName} {s.lastName}
-            </option>
-          ))}
-        </select>
-        {thread.state === 'SPAM' ? (
-          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-            In spam
-          </span>
-        ) : null}
-      </div>
-
-      <div className="flex-1 space-y-4 overflow-y-auto p-4" style={{ maxHeight: 'calc(100vh - 24rem)', minHeight: '18rem' }}>
-        {thread.messages.map((m) => (
-          <MessageCard key={m.id} message={m} />
+      <div ref={paneRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-paper/60 p-2 sm:p-3">
+        {thread.messages.map((m, i) => (
+          <div key={m.id} ref={i === firstOpen ? newestRef : undefined}>
+            <MessageCard message={m} startOpen={i >= firstOpen} />
+          </div>
         ))}
-        <div ref={bottomRef} />
       </div>
 
-      <div className="border-t border-line p-4">
+      <div className="border-t border-line px-3 py-2.5 sm:px-4">
         {thread.canSend === false ? (
           <p className="rounded-xl bg-paper-dark/40 px-4 py-3 text-sm text-ink-soft">
             You have read-only access to {thread.mailbox.address}. Ask a super admin for permission
             to send if you need to answer from it.
           </p>
+        ) : !replying ? (
+          <button
+            type="button"
+            onClick={startReply}
+            className="inline-flex items-center gap-1.5 rounded-full bg-maroon-700 px-5 py-2 text-sm font-medium text-white hover:bg-maroon-800"
+          >
+            <Icon name="send" size={15} /> {reply.trim() ? 'Continue reply' : 'Reply'}
+          </button>
         ) : (
         <>
-        <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="reply" className="text-sm font-medium text-ink">
             Reply as {thread.mailbox.address}
           </label>
-          <button
-            type="button"
-            onClick={() => setShowCopies((v) => !v)}
-            className="text-xs font-medium text-maroon-700 hover:underline"
-          >
-            {showCopies ? 'Hide Cc and Bcc' : 'Cc and Bcc'}
-          </button>
+          <span className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowCopies((v) => !v)}
+              className="text-xs font-medium text-maroon-700 hover:underline"
+            >
+              {showCopies ? 'Hide Cc and Bcc' : 'Cc and Bcc'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setReplying(false)}
+              aria-label="Fold the reply box"
+              title="Fold the reply box. What you typed is kept."
+              className="rounded-lg p-1 text-ink-muted hover:bg-maroon-50 hover:text-maroon-700"
+            >
+              <Icon name="chevron-down" size={16} />
+            </button>
+          </span>
         </div>
         {showCopies ? (
           <div className="mb-2 grid gap-2 sm:grid-cols-2">
@@ -1026,15 +1078,15 @@ function ThreadView({
         ) : null}
         <textarea
           id="reply"
-          rows={4}
+          ref={replyRef}
+          rows={5}
           value={reply}
           onChange={(e) => setReply(e.target.value)}
           placeholder={`Type your reply to ${thread.participantName || thread.participant}…`}
           className="w-full rounded-xl border border-line bg-white px-4 py-2.5 text-sm text-ink shadow-sm focus:border-maroon-500 focus:outline-none focus:ring-2 focus:ring-maroon-500/20"
         />
-        <AttachmentPicker items={files} onChange={setFiles} disabled={sending} />
         {error ? <p className="mt-2 text-sm text-rose-600">{error}</p> : null}
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-start gap-2">
           <button
             type="button"
             onClick={send}
@@ -1043,8 +1095,11 @@ function ThreadView({
           >
             <Icon name="send" size={15} /> {sending ? 'Sending…' : 'Send reply'}
           </button>
+          <div className="-mt-1.5">
+            <AttachmentPicker items={files} onChange={setFiles} disabled={sending} />
+          </div>
           {thread.mailbox.signature ? (
-            <span className="text-xs text-ink-muted">Signature will be added.</span>
+            <span className="self-center text-xs text-ink-muted">Signature will be added.</span>
           ) : null}
         </div>
         </>
@@ -1054,89 +1109,180 @@ function ThreadView({
   );
 }
 
-function MessageCard({ message }: { message: Message }) {
-  // Mail opens the way the sender laid it out; plain text is a click away.
-  const [showOriginal, setShowOriginal] = useState(Boolean(message.html));
+/** What a mail says once its layout is stripped away: words, or a picture. */
+function hasContent(html: string): boolean {
+  if (/<img\b/i.test(html)) return true;
+  return (
+    html
+      .replace(/<!--[\s\S]*?-->|<(style|title|script)\b[\s\S]*?<\/\1>/gi, '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;|&#160;|&zwnj;|\s/gi, '') !== ''
+  );
+}
+
+function fileKind(name: string): string {
+  const ext = name.includes('.') ? name.split('.').pop()! : '';
+  return ext && ext.length <= 4 ? ext.toUpperCase() : 'FILE';
+}
+
+/**
+ * Which messages start open: everything since the last reply, up to three. Older
+ * ones fold to a line each, so opening a conversation shows what is new.
+ */
+function firstOpenIndex(messages: { direction: string }[]): number {
+  const last = messages.length - 1;
+  let i = last;
+  while (i > 0 && i > last - 2 && messages[i].direction !== 'OUTBOUND' && messages[i - 1].direction !== 'OUTBOUND') {
+    i -= 1;
+  }
+  return i;
+}
+
+function MessageCard({ message, startOpen }: { message: Message; startOpen: boolean }) {
+  // A message that failed to send always shows, so nobody misses it.
+  const [open, setOpen] = useState(startOpen || Boolean(message.deliveryError));
+  const html = message.html && hasContent(message.html) ? message.html : null;
+  // Mail opens the way the sender laid it out; plain text is one click away.
+  const [showOriginal, setShowOriginal] = useState(true);
   const outbound = message.direction === 'OUTBOUND';
+  const files = message.attachments.filter((a) => !a.isInline);
+  const name = message.fromName || message.fromEmail;
+  const text = message.text?.trim();
 
   return (
-    <article
-      className={[
-        'rounded-2xl border p-4',
-        outbound ? 'border-maroon-700/20 bg-maroon-50/40' : 'border-line bg-paper/40',
-      ].join(' ')}
-    >
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-ink">
-            {message.fromName || message.fromEmail}
+    <article className="overflow-hidden rounded-xl border border-line bg-white">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        title={open ? 'Fold this message' : 'Open this message'}
+        className={[
+          'flex w-full items-center gap-3 px-3 text-left hover:bg-paper sm:px-4',
+          open ? 'py-3' : 'py-2',
+        ].join(' ')}
+      >
+        <span
+          aria-hidden
+          className={[
+            'flex shrink-0 items-center justify-center rounded-full font-semibold',
+            open ? 'h-9 w-9 text-xs' : 'h-7 w-7 text-[10px]',
+            outbound ? 'bg-maroon-700 text-white' : 'bg-paper-dark text-ink-soft',
+          ].join(' ')}
+        >
+          {initialsOf(message.fromName ?? '', message.fromEmail)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="truncate text-sm font-semibold text-ink">{name}</span>
             {outbound ? (
-              <span className="ml-2 rounded-full bg-maroon-700 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-white">
+              <span className="shrink-0 rounded-full bg-maroon-50 px-2 py-0.5 text-[10px] font-semibold text-maroon-700">
                 Sent
               </span>
             ) : null}
-          </p>
-          <p className="truncate text-xs text-ink-muted">
-            {message.fromEmail} to {message.toEmails.join(', ')}
-            {message.ccEmails.length ? ` (cc ${message.ccEmails.join(', ')})` : ''}
-            {outbound && message.bccEmails?.length ? ` (bcc ${message.bccEmails.join(', ')})` : ''}
-          </p>
-        </div>
-        <time className="shrink-0 text-xs text-ink-muted" dateTime={message.createdAt}>
-          {new Date(message.createdAt).toLocaleString()}
-        </time>
-      </header>
-
-      {message.deliveryError ? (
-        <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
-          Not delivered: {message.deliveryError}. The text is kept here so nothing is lost.
-        </p>
-      ) : null}
-
-      {showOriginal && message.html ? (
-        <OriginalMessage html={message.html} attachments={message.attachments} />
-      ) : (
-        <div className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-soft">
-          {message.text || '(no text content)'}
-        </div>
-      )}
-
-      {message.html ? (
-        <button
-          type="button"
-          onClick={() => setShowOriginal((v) => !v)}
-          className="mt-2 text-xs font-medium text-maroon-700 hover:underline"
-        >
-          {showOriginal ? 'Show plain text' : 'Show original formatting'}
-        </button>
-      ) : null}
-
-      {message.attachments.filter((a) => !a.isInline).length ? (
-        <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
-          {message.attachments
-            .filter((a) => !a.isInline)
-            .map((a) =>
-              a.url ? (
-                <a
-                  key={a.id}
-                  href={a.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-xs text-ink-soft hover:border-maroon-300 hover:text-maroon-700"
-                >
-                  <Icon name="paperclip" size={13} /> {a.fileName}
-                  <span className="text-ink-muted">{formatBytes(a.sizeBytes)}</span>
-                </a>
-              ) : (
-                <span
-                  key={a.id}
-                  title="File storage was not configured when this arrived."
-                  className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-line px-3 py-1.5 text-xs text-ink-muted"
-                >
-                  <Icon name="paperclip" size={13} /> {a.fileName} (not stored)
-                </span>
-              ),
+            {open ? null : (
+              <span className="hidden min-w-0 flex-1 truncate text-xs text-ink-muted sm:block">
+                {text || (files.length ? files.map((a) => a.fileName).join(', ') : 'No message text')}
+              </span>
             )}
+          </span>
+          {open ? (
+            <span className="block truncate text-xs text-ink-muted">
+              {message.fromName ? `${message.fromEmail} ` : ''}to {message.toEmails.join(', ')}
+              {message.ccEmails.length ? `, cc ${message.ccEmails.join(', ')}` : ''}
+              {outbound && message.bccEmails?.length ? `, bcc ${message.bccEmails.join(', ')}` : ''}
+            </span>
+          ) : null}
+        </span>
+        {!open && files.length ? <Icon name="paperclip" size={13} className="shrink-0 text-ink-muted" /> : null}
+        <time
+          className="shrink-0 text-xs text-ink-muted"
+          dateTime={message.createdAt}
+          title={new Date(message.createdAt).toLocaleString()}
+        >
+          {open
+            ? new Date(message.createdAt).toLocaleString([], {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : formatWhen(message.createdAt)}
+        </time>
+      </button>
+
+      {open ? (
+        <div className="px-3 pb-4 sm:pl-16 sm:pr-4">
+          {message.deliveryError ? (
+            <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              Not delivered: {message.deliveryError}. The text is kept here so nothing is lost.
+            </p>
+          ) : null}
+
+          {html && showOriginal ? (
+            <OriginalMessage html={html} attachments={message.attachments} />
+          ) : text ? (
+            <div className="whitespace-pre-line text-sm leading-relaxed text-ink [overflow-wrap:anywhere]">
+              {text}
+            </div>
+          ) : (
+            <p className="text-sm italic text-ink-muted">
+              {files.length ? 'No message text, only the files below.' : 'No message text.'}
+            </p>
+          )}
+
+          {files.length ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {files.map((a) => {
+                const inner = (
+                  <>
+                    <span className="flex h-9 w-10 shrink-0 items-center justify-center rounded-md bg-maroon-50 text-[10px] font-bold text-maroon-700">
+                      {fileKind(a.fileName)}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-medium text-ink" dir="auto">
+                        {a.fileName}
+                      </span>
+                      <span className="block text-[11px] text-ink-muted">
+                        {a.url ? (a.sizeBytes ? formatBytes(a.sizeBytes) : 'Open') : 'Not stored'}
+                      </span>
+                    </span>
+                  </>
+                );
+                const box = 'flex w-full max-w-[15rem] items-center gap-2.5 rounded-lg border border-line p-1.5 pr-3';
+                return a.url ? (
+                  <a
+                    key={a.id}
+                    href={a.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={`Open ${a.fileName}`}
+                    className={`${box} hover:border-maroon-300 hover:bg-paper`}
+                  >
+                    {inner}
+                  </a>
+                ) : (
+                  <span
+                    key={a.id}
+                    title="File storage was not set up when this arrived."
+                    className={`${box} border-dashed opacity-70`}
+                  >
+                    {inner}
+                  </span>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {html && text ? (
+            <button
+              type="button"
+              onClick={() => setShowOriginal((v) => !v)}
+              className="mt-3 text-xs text-ink-muted hover:text-maroon-700 hover:underline"
+            >
+              {showOriginal ? 'Show plain text' : 'Show original formatting'}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </article>
@@ -1151,20 +1297,24 @@ function MessageCard({ message }: { message: Message }) {
  */
 function OriginalMessage({ html, attachments }: { html: string; attachments: Attachment[] }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState(160);
+  const [height, setHeight] = useState(24);
 
   // Logos and pictures sent inside the mail point at its attachments by
   // content id; swap in where those attachments are kept.
   const byCid = new Map(
     attachments.filter((a) => a.contentId && a.url).map((a) => [a.contentId!.toLowerCase(), a.url!]),
   );
-  const body = byCid.size
+  const pictured = byCid.size
     ? html.replace(/cid:([^"'\s)>]+)/gi, (whole, id: string) => byCid.get(id.toLowerCase()) ?? whole)
     : html;
+  // "As tall as the screen" means as tall as this frame, which is sized from its
+  // content: left alone, the two would chase each other and grow without end.
+  const body = pictured.replace(/(height\s*:\s*)[\d.]+[sdl]?vh/gi, '$1auto');
 
   const doc =
     '<!doctype html><html><head><meta charset="utf-8"><base target="_blank">' +
-    '<style>html,body{margin:0;padding:0}body{font-family:Arial,Helvetica,sans-serif;font-size:14px;' +
+    '<style>html,body{margin:0!important;padding:0;height:auto!important;min-height:0!important}' +
+    'body{display:flow-root;font-family:Arial,Helvetica,sans-serif;font-size:14px;' +
     'line-height:1.5;color:#1f2937;overflow-wrap:anywhere}img{max-width:100%;height:auto}' +
     'table{max-width:100%}pre{white-space:pre-wrap}</style></head><body>' +
     body +
@@ -1172,8 +1322,12 @@ function OriginalMessage({ html, attachments }: { html: string; attachments: Att
 
   function measure() {
     const d = frame.current?.contentDocument;
-    if (!d?.documentElement) return;
-    setHeight(Math.max(60, d.documentElement.scrollHeight));
+    if (!d?.body) return;
+    // The body, not the document: a document is never shorter than its frame, so
+    // measuring it left a tall white gap under short mail. The spare pixels leave
+    // room for a sideways scroll bar on mail wider than the screen.
+    const sideways = d.documentElement.scrollWidth > d.documentElement.clientWidth;
+    setHeight(Math.max(20, d.body.scrollHeight, Math.ceil(d.body.getBoundingClientRect().height)) + (sideways ? 18 : 0));
   }
 
   function onLoad() {
@@ -1192,7 +1346,7 @@ function OriginalMessage({ html, attachments }: { html: string; attachments: Att
       srcDoc={doc}
       onLoad={onLoad}
       style={{ height }}
-      className="mt-3 w-full rounded-lg border-0 bg-white"
+      className="block w-full border-0 bg-white"
     />
   );
 }
