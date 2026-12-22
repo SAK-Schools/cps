@@ -5,7 +5,7 @@ as the Docker project `city-parents` in `/srv/projects/city-parents` (a clone of
 
 | Container | What it does | Reachable at |
 |---|---|---|
-| `db` | PostgreSQL 16, volume `city-parents_pgdata` | inside the project network only |
+| `db` | PostgreSQL 18 (as on Railway), volume `city-parents_pgdata` | inside the project network only |
 | `api` | NestJS API; runs `prisma migrate deploy` and the idempotent seed on start | `http://api:4000` inside the network only |
 | `web` | Next.js; proxies `/api/*` to the API | `127.0.0.1:4200`, for the Cloudflare tunnel |
 

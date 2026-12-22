@@ -13,14 +13,14 @@ x-logging: &logging
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: cps
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.vm}
       POSTGRES_DB: cityparents
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql   # postgres 18+ layout (data in 18/docker)
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U cps -d cityparents']
       interval: 10s
