@@ -1,7 +1,7 @@
 import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes, ReactNode } from 'react';
 
-const labelCls = 'block text-sm font-medium text-ink mb-1.5';
-const controlCls =
+export const labelCls = 'block text-sm font-medium text-ink mb-1.5';
+export const controlCls =
   'w-full rounded-xl border border-line bg-white px-4 py-2.5 text-ink shadow-sm transition-colors placeholder:text-ink-muted focus:border-maroon-500 focus:outline-none focus:ring-2 focus:ring-maroon-500/20';
 
 export function Field({

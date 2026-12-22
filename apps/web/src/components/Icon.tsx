@@ -54,6 +54,7 @@ export type IconName =
   | 'edit'
   | 'trash'
   | 'eye'
+  | 'eye-off'
   | 'download'
   | 'megaphone'
   | 'telegram'
@@ -252,6 +253,7 @@ const paths: Record<IconName, React.ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
   edit: <path d="M4 20h4l10-10-4-4L4 16v4ZM13.5 6.5l4 4" />,
   trash: <path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13" />,
+  'eye-off': <path d="M9.9 5.2A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.4 6.5A17 17 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 5.6-1.7M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />,
   eye: (
     <>
       <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z" />

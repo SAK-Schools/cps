@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Logo } from '@/components/Logo';
 import { Field } from '@/components/ui/Field';
+import { PasswordField } from '@/components/ui/PasswordField';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/Icon';
 import { setSession } from '@/lib/admin-auth';
@@ -80,7 +81,7 @@ export default function AdminLoginPage() {
 
           <form onSubmit={onSubmit} className="mt-8 space-y-5">
             <Field label="Email" id="email" name="email" type="email" required placeholder="you@cityparentsschool.co.ug" />
-            <Field label="Password" id="password" name="password" type="password" required defaultValue="" placeholder="••••••••" />
+            <PasswordField label="Password" id="password" name="password" autoComplete="current-password" required defaultValue="" placeholder="••••••••" />
             {needs2fa ? (
               <Field label="Two-factor code" id="totp" name="totp" inputMode="numeric" required hint="Enter the 6-digit code from your authenticator app." />
             ) : null}
