@@ -22,6 +22,11 @@ function hashPassword(password: string): string {
 async function main() {
   console.log('Seeding City Parents School platform...');
 
+  // The API runs this seed on every start. Sample content belongs only to a brand-new
+  // database: on a live one it would put back anything the school deleted and overwrite
+  // values it edited (statistics, house points) after every deploy.
+  const firstInstall = (await prisma.user.count()) === 0;
+
   // ── Default Super Admin (credentials from environment, never hardcoded) ──
   const adminEmail = process.env.SEED_ADMIN_EMAIL ?? 'admin@cityparents.ac.ug';
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'ChangeMe123!';
@@ -40,6 +45,11 @@ async function main() {
     },
   });
   console.log(`  Super Admin: ${adminEmail}`);
+
+  if (!firstInstall) {
+    console.log('Existing database: sample content left as the school has it. Seed complete.');
+    return;
+  }
 
   // ── Dynamic statistics (editable in admin) ──
   const stats = [
