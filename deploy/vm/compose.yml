@@ -66,6 +66,9 @@ services:
       HOSTNAME: 0.0.0.0
       PORT: '3000'
       API_ORIGIN: http://api:4000
+      # Keep idle connections open longer than cloudflared does (90 s). Node's default of 5 s
+      # closes connections the tunnel is about to reuse, which visitors see as a Cloudflare 502.
+      KEEP_ALIVE_TIMEOUT: '120000'
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://cityparentsschool.co.ug}
     ports:
       - '127.0.0.1:4200:3000'
