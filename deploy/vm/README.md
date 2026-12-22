@@ -43,8 +43,8 @@ Most integrations (Brevo, Cloudinary, email) are set in Admin, Integrations and 
 ## Moving the data off Railway
 
 `sync-from-railway.sh` (laptop, Railway CLI logged in) replaces the server database with a fresh copy of
-Railway's, after backing the server one up, and checks every table's row count. Run it right before the DNS
-switch so nothing written on Railway is left behind.
+Railway's, after backing the server one up, and checks every table's row count. Used for the switch on 22 Dec 2026;
+it now refuses to run, because the server holds the live data.
 
 ## One-time server setup
 

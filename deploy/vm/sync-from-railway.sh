@@ -11,6 +11,15 @@
 # compare every table's row count with Railway's.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+# Since the DNS switch (22 Dec 2026) the server holds the live data and Railway's is stale:
+# copying Railway over it would throw away everything entered since. Refuse unless the
+# public site is still served by Railway.
+if ! curl -4 -sI -m 20 https://cityparentsschool.co.ug/ | grep -qi '^x-railway'; then
+  echo "cityparentsschool.co.ug is no longer served by Railway: the server's data is the live data." >&2
+  echo "Refusing to overwrite it with Railway's copy. Nothing changed." >&2
+  exit 1
+fi
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 umask 077
 D='cd /srv/projects/city-parents'
