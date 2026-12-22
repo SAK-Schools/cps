@@ -11,6 +11,9 @@ export type IconName =
   | 'arrow-up-right'
   | 'chevron-right'
   | 'chevron-down'
+  | 'chevron-left'
+  | 'expand'
+  | 'collapse'
   | 'menu'
   | 'close'
   | 'phone'
@@ -75,6 +78,9 @@ const paths: Record<IconName, React.ReactNode> = {
   'arrow-up-right': <path d="M7 17 17 7M8 7h9v9" />,
   'chevron-right': <path d="m9 6 6 6-6 6" />,
   'chevron-down': <path d="m6 9 6 6 6-6" />,
+  'chevron-left': <path d="m15 6-6 6 6 6" />,
+  expand: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  collapse: <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   home: <path d="M4 11.5 12 4l8 7.5M6 10v10h12V10M10 20v-6h4v6" />,
