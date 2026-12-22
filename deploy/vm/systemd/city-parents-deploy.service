@@ -1,0 +1,15 @@
+[Unit]
+Description=Auto-deploy City Parents School from GitHub main
+After=network-online.target docker.service
+Wants=network-online.target
+RequiresMountsFor=/srv/projects
+ConditionPathExists=/srv/projects/city-parents/.deploy/enabled
+
+[Service]
+Type=oneshot
+User=srapollo
+Group=srapollo
+Environment=BACKUP_DIR=/srv/projects/backups/city-parents
+ExecStart=/srv/projects/city-parents/deploy/vm/auto-deploy.sh
+TimeoutStartSec=60min
+Nice=10

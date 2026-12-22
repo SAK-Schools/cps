@@ -1,0 +1,13 @@
+[Unit]
+Description=Daily City Parents database backup
+After=docker.service
+RequiresMountsFor=/srv/projects
+ConditionPathExists=/srv/projects/city-parents/.deploy/enabled
+
+[Service]
+Type=oneshot
+User=srapollo
+Group=srapollo
+Environment=BACKUP_DIR=/srv/projects/backups/city-parents
+ExecStart=/srv/projects/city-parents/deploy/vm/backup.sh daily
+Nice=10

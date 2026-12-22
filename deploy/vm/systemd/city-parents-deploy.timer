@@ -1,0 +1,10 @@
+[Unit]
+Description=Check GitHub for new City Parents commits every 2 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=2min
+Unit=city-parents-deploy.service
+
+[Install]
+WantedBy=timers.target

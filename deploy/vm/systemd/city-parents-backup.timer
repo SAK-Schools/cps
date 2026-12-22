@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the City Parents database every night
+
+[Timer]
+OnCalendar=*-*-* 02:30
+Persistent=true
+Unit=city-parents-backup.service
+
+[Install]
+WantedBy=timers.target

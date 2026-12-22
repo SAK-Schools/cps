@@ -1,0 +1,82 @@
+# City Parents School on the Sir Apollo VM (srapollovm), Docker project "city-parents".
+#
+# Run from the repo root on the server (deploy.sh does this for you):
+#   docker compose -p city-parents -f deploy/vm/compose.yml --env-file .env.vm <command>
+#
+# Only the web container is published, on 127.0.0.1:4200, for the Cloudflare tunnel.
+# The browser never calls the API directly: web proxies /api/* to http://api:4000.
+# Secrets live in /srv/projects/city-parents/.env.vm (never committed).
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: '10m', max-file: '3' }
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cps
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.vm}
+      POSTGRES_DB: cityparents
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U cps -d cityparents']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+    logging: *logging
+
+  api:
+    image: city-parents-api:latest
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: ../../.env.vm
+    environment:
+      NODE_ENV: production
+      PORT: '4000'
+      DATABASE_URL: postgresql://cps:${POSTGRES_PASSWORD}@db:5432/cityparents?schema=public
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO /dev/null http://127.0.0.1:4000/api/health || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 180s
+    mem_limit: 640m
+    logging: *logging
+
+  web:
+    image: city-parents-web:latest
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://cityparentsschool.co.ug}
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_started }
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: '3000'
+      API_ORIGIN: http://api:4000
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://cityparentsschool.co.ug}
+    ports:
+      - '127.0.0.1:4200:3000'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO /dev/null http://127.0.0.1:3000/ || exit 1']
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    mem_limit: 768m
+    logging: *logging
+
+volumes:
+  pgdata:
