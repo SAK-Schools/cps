@@ -40,6 +40,12 @@ variables (JWT secrets, `SEED_ADMIN_*`, `MAIL_INBOUND_SECRET`, `BREVO_API_KEY`, 
 After editing it, run `deploy.sh --force` or `docker compose ... up -d` so the containers pick it up.
 Most integrations (Brevo, Cloudinary, email) are set in Admin, Integrations and stored in the database.
 
+## Moving the data off Railway
+
+`sync-from-railway.sh` (laptop, Railway CLI logged in) replaces the server database with a fresh copy of
+Railway's, after backing the server one up, and checks every table's row count. Run it right before the DNS
+switch so nothing written on Railway is left behind.
+
 ## One-time server setup
 
 `server-setup.sh` (owner, sudo) creates the folders and installs the systemd units in `systemd/`.
