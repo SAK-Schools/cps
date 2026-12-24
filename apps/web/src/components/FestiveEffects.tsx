@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import type { FestiveSeason } from '@/lib/festive';
 
@@ -17,16 +17,15 @@ export function FestiveEffects({
   greeting: string;
   name: string;
 }) {
-  const button = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
 
   // Each page has its own hero, so the effects start again on a new page.
   useEffect(() => {
     let stop: (() => void) | undefined;
     let gone = false;
-    import('@/lib/festive-engine').then(({ festiveWithSwitch }) => {
+    import('@/lib/festive-engine').then(({ startFestive }) => {
       if (gone) return;
-      stop = festiveWithSwitch(season, button.current, {
+      stop = startFestive(season, {
         hero: 'main section.isolate',
         colours: ['#8f2430', '#6e1f23', '#f4f1ea'],
       });
@@ -43,9 +42,6 @@ export function FestiveEffects({
         <p>
           <strong>{greeting}</strong> from {name}
         </p>
-        <button ref={button} type="button" hidden suppressHydrationWarning>
-          Pause effects
-        </button>
       </div>
     </div>
   );

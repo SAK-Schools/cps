@@ -12,8 +12,3 @@ export interface FestiveOptions {
 }
 
 export function startFestive(season: FestiveSeason, options?: FestiveOptions): () => void;
-export function festiveWithSwitch(
-  season: FestiveSeason,
-  button: HTMLButtonElement | null,
-  options?: FestiveOptions,
-): () => void;

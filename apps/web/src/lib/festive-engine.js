@@ -540,39 +540,3 @@ export function startFestive(season, options = {}) {
         made.forEach((el) => el.remove());
     };
 }
-
-// The visitor's own switch ("Pause effects"), remembered for the browser tab. Returns a function that ends it all.
-const KEY = 'festive-paused';
-export function festiveWithSwitch(season, button, options = {}) {
-    let stop = null;
-    let paused = false;
-    try {
-        paused = sessionStorage.getItem(KEY) === '1';
-    } catch {
-        // Private browsing without storage: the effects simply start again on the next page.
-    }
-    const apply = () => {
-        stop?.();
-        stop = paused ? null : startFestive(season, options);
-        if (button) {
-            button.textContent = paused ? 'Show effects' : 'Pause effects';
-            button.hidden = false;
-        }
-    };
-    const toggle = () => {
-        paused = !paused;
-        try {
-            sessionStorage.setItem(KEY, paused ? '1' : '0');
-        } catch {
-            // As above.
-        }
-        apply();
-    };
-    button?.addEventListener('click', toggle);
-    apply();
-    return () => {
-        button?.removeEventListener('click', toggle);
-        stop?.();
-        stop = null;
-    };
-}
