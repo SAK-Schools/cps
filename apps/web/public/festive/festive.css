@@ -1,0 +1,29 @@
+/* The festive season (resources/js/festive-engine.js); loaded only while it lasts. The City Parents website keeps a
+   copy in public/festive/festive.css: change both. */
+.festive-bar { position: relative; overflow: hidden; color: #fdf6e3; font-size: .8125rem; line-height: 1.4; }
+.festive-bar-christmas { background: linear-gradient(90deg, #0b3324, #14503a 50%, #0b3324); }
+.festive-bar-newyear { background: linear-gradient(90deg, #0a1030, #1a2560 50%, #0a1030); }
+.festive-bar-inner { display: flex; align-items: center; justify-content: center; gap: .5rem 1rem; max-width: 80rem; margin: 0 auto; padding: .45rem 1rem; }
+.festive-bar p { margin: 0; text-align: center; letter-spacing: .01em; }
+.festive-bar strong { font-weight: 700; color: #f6d583; }
+.festive-bar button { flex-shrink: 0; margin: 0; padding: .2rem .6rem; border: 1px solid rgb(253 246 227 / .4); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: .75rem; cursor: pointer; }
+.festive-bar button:hover { background: rgb(253 246 227 / .14); }
+.festive-bar button:focus-visible { outline: 2px solid #f6d583; outline-offset: 2px; }
+.festive-bar button[hidden] { display: none; }
+@media (min-width: 48rem) { .festive-bar button { position: absolute; right: 1rem; } }
+
+.festive-sky { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; }
+.festive-sky canvas { display: block; width: 100%; height: 100%; }
+.festive-lights { position: absolute; left: 0; right: 0; top: 100%; height: 44px; overflow: hidden; pointer-events: none; transition: opacity .5s ease, transform .5s ease; }
+.festive-lights.is-away { opacity: 0; transform: translateY(-10px); }
+.festive-lights canvas { display: block; width: 100%; height: 44px; }
+.festive-drift { position: absolute; left: 0; right: 0; top: -14px; height: 58px; overflow: hidden; pointer-events: none; }
+.festive-drift canvas { display: block; width: 100%; height: 58px; }
+.festive-fireworks { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; }
+.festive-fireworks canvas { display: block; width: 100%; height: 100%; }
+
+.festive-hat { position: absolute; z-index: 2; max-width: none; height: auto; pointer-events: none; opacity: 0; translate: 0 -14px; rotate: -16deg; transform-origin: 45% 90%; filter: drop-shadow(0 1.5px 1.5px rgb(20 20 40 / .28)); }
+.festive-hat-christmas.is-on { opacity: 1; translate: 0 0; rotate: -9deg; }
+.festive-hat-newyear.is-on { opacity: 1; translate: 0 0; rotate: 9deg; }
+@media (prefers-reduced-motion: no-preference) { .festive-hat { transition: opacity .25s ease, translate .55s cubic-bezier(.3, 1.5, .5, 1), rotate .8s cubic-bezier(.3, 1.7, .5, 1); } }
+@media print { .festive-bar, .festive-sky, .festive-lights, .festive-drift, .festive-fireworks, .festive-hat { display: none !important; } }

@@ -12,6 +12,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 export function middleware(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.set('x-pathname', req.nextUrl.pathname);
+  // ?festive=newyear shows a season outside its dates (see lib/festive.ts).
+  headers.set('x-festive', req.nextUrl.searchParams.get('festive') ?? '');
   return NextResponse.next({ request: { headers } });
 }
 

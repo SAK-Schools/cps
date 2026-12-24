@@ -4,6 +4,7 @@ import { AnnouncementBar } from '@/components/AnnouncementBar';
 import { AnnouncementBanner } from '@/components/AnnouncementBanner';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
 import { ApplyNowFab } from '@/components/ApplyNowFab';
+import { Festive } from '@/components/Festive';
 import { AnalyticsBeacon } from '@/components/AnalyticsBeacon';
 import { MaintenanceScreen } from '@/components/MaintenanceScreen';
 import { getSiteConfig } from '@/lib/site-config';
@@ -31,6 +32,7 @@ export default async function SiteLayout({
   return (
     <>
       <a href="#main" className="skip-link">Skip to content</a>
+      <Festive name={config.brand.name} />
       <AnnouncementBar />
       <Header config={config} />
       <AnnouncementBanner />
